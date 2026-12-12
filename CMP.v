@@ -8,7 +8,7 @@ module CMP(
     input  wire [31:0] inputB,
     input  wire [5:0]  type,
 	 input  wire [31:0] jtl_relative,
-	 input  wire [31:0] imm16,
+	 input  wire [15:0] imm16,
     output wire        zero
     );
 

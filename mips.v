@@ -451,6 +451,11 @@ wire M_is_lwoc;
 wire M_lwoc_judge;
 wire [4:0] M_lwoc_addr;
 
+wire M_is_ccs;
+wire [31:0] M_ccs_high_count;
+wire [31:0] M_ccs_low_count;
+wire [31:0] M_ccs_addr;
+
 // =-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
 assign M_fixed_data = 	(M_is_lwso) ? M_lwso_sum : //lwso
@@ -463,17 +468,19 @@ assign M_fixed_A3 = 	(M_is_lwso && M_lwso_overflow) ? 5'd0 : // lwso
 							(M_is_lbget && M_lbget_judge) ? M_rs : // lbget
 							(M_is_lwrev) ? M_lwrev_addr : // lwrev
 							(M_is_lwoc && M_lwoc_judge) ? M_lwoc_addr : // lwoc
+							(M_is_ccs) ? M_ccs_addr : // ccs
 							M_A3;
 							
 assign M_RegWriteData = (M_is_lrm) ? M_fixedRD2 : // lrm保存旧GRF[rt]到待定寄存器
 								(M_is_lbget && M_lbget_judge) ? {{24{M_lbget_data_byte[7]}}, M_lbget_data_byte} : // lbget judge
 								(M_is_lbget && ~M_lbget_judge) ? {24'b0, M_lbget_data_byte} : // lbget ~judge
 								(M_is_lwrev) ? {27'b0, M_rt} : // lwrev
-								(M_is_lwoc) ? M_data :
+								(M_is_lwoc) ? M_data : // lwoc
+								(M_is_ccs) ? (M_data ^ M_fixedRD2) : // ccs
 								M_outputA;
 								
 assign M_fwd_val = 	(M_is_lwso || M_type == 6'b000101 || M_is_lhogez) ? M_fixed_data : // lwso, lw, lhogez, lbget
-							(M_is_lrm || M_is_lbget || M_is_lwrev || M_is_lwoc) ? M_RegWriteData : // lrm, lbget
+							(M_is_lrm || M_is_lbget || M_is_lwrev || M_is_lwoc || M_is_ccs) ? M_RegWriteData :
 							M_outputA;
 
 // ----------------------------------------------------------
@@ -502,6 +509,20 @@ assign M_lwrev_addr = {1'b0, M_data[3:0]};
 assign M_is_lwoc = (M_type == 6'b101110);
 assign M_lwoc_judge = (~M_data[31]);
 assign M_lwoc_addr = {1'b0, M_data[3:0]};
+
+assign M_is_ccs = (M_type == 6'b110010);
+assign M_ccs_high_count = 8'h0 + M_data[16] + M_data[17] + M_data[18] + M_data[19] +
+									M_data[20] + M_data[21] + M_data[22] + M_data[23] +
+									M_data[24] + M_data[25] + M_data[26] + M_data[27] +
+									M_data[28] + M_data[29] + M_data[30] + M_data[31];
+assign M_ccs_low_count = 8'h0 + 
+									M_data[0] +	M_data[1] +	M_data[2] +	M_data[3] +	
+									M_data[4] +	M_data[5] +	M_data[6] +	M_data[7] +	
+									M_data[8] +	M_data[9] +	M_data[10] + M_data[11] +	
+									M_data[12] + M_data[13] + M_data[14] + M_data[15];
+assign M_ccs_addr = (M_ccs_high_count > M_ccs_low_count) ? 8'd31 : M_ccs_high_count;
+
+
 
 MWreg MWreg (
 	.clk(clk), 
@@ -706,6 +727,7 @@ Controller WController (
 							((E_type == 6'b100101) && (D_t_rsuse != 4'hf || D_t_rtuse != 4'hf)) ? 1'b1 : // lhogez的目的寄存器也是
 							((E_type == 6'b101011) && (D_t_rsuse != 4'hf || D_t_rtuse != 4'hf)) ? 1'b1 : // lwrev也是
 							((E_type == 6'b101110) && (D_t_rsuse != 4'hf || D_t_rtuse != 4'hf)) ? 1'b1 : // lwoc也是
+							((E_type == 6'b110010) && (D_t_rsuse != 4'hf || D_t_rtuse != 4'hf)) ? 1'b1 : // ccs
 							(E_A3 != 5'b00000 && D_rs == E_A3 && D_t_rsuse != 4'hf && E_t_new != 4'hf && D_t_rsuse < E_t_new) ? 1'b1 :
                      (E_A3 != 5'b00000 && D_rt == E_A3 && D_t_rtuse != 4'hf && E_t_new != 4'hf && D_t_rtuse < E_t_new) ? 1'b1 :
                      (M_fixed_A3 != 5'b00000 && D_rs == M_fixed_A3 && D_t_rsuse != 4'hf && M_t_new != 4'hf && D_t_rsuse < M_t_new) ? 1'b1 :

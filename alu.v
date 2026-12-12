@@ -47,7 +47,8 @@ parameter ADDU  	= 6'b000000,
 			 XE		= 6'b101100,
 			 LWOC		= 6'b101110,
 			 ADDOI	= 6'b101111,
-			 CCC		= 6'b110000;
+			 CCC		= 6'b110000,
+			 CCS		= 6'b110010;
 			 
 integer i;
 reg [31:0] cco_count;
@@ -153,7 +154,8 @@ always @(*) begin
 		if (ccc_zeros > ccc_ones) outputA = {inputA[31:16], inputB[15:0]};
 		else outputA = {inputB[31:16], inputA[15:0]};
 	 end
-	 default             : outputA = 32'h00000000;   // j / jal / jr / jalr / nop
+	 CCS : outputA = inputA + inputB;
+	 default : outputA = 32'h00000000;   // j / jal / jr / jalr / nop
     endcase
 end
 
