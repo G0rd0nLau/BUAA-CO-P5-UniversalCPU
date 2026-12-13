@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- IMPORTANT: This is an internal file that has been generated
+     by the Xilinx ISE software.  Any direct editing or
+     changes made to this file may result in unpredictable
+     behavior or data corruption.  It is strongly advised that
+     users do not edit the contents of this file. -->
+<messages>
+<msg type="warning" file="HDLCompiler" num="1016" delta="unknown" >"E:/Documents/GitHub/Code/Verilog/V-CPU-3/V-CPU-3/../mips.v" Line 303: Port <arg fmt="%s" index="1">RegWrite</arg> is not connected to this instance
+</msg>
+
+<msg type="warning" file="HDLCompiler" num="1016" delta="unknown" >"E:/Documents/GitHub/Code/Verilog/V-CPU-3/V-CPU-3/../mips.v" Line 372: Port <arg fmt="%s" index="1">NPC_sel</arg> is not connected to this instance
+</msg>
+
+<msg type="warning" file="HDLCompiler" num="1016" delta="unknown" >"E:/Documents/GitHub/Code/Verilog/V-CPU-3/V-CPU-3/../mips.v" Line 412: Port <arg fmt="%s" index="1">NPC_sel</arg> is not connected to this instance
+</msg>
+
+<msg type="warning" file="HDLCompiler" num="1016" delta="unknown" >"E:/Documents/GitHub/Code/Verilog/V-CPU-3/V-CPU-3/../mips.v" Line 587: Port <arg fmt="%s" index="1">NPC_sel</arg> is not connected to this instance
+</msg>
+
+</messages>
+

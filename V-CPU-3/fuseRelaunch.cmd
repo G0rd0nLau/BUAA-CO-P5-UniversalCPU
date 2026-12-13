@@ -1,0 +1,1 @@
+-intstyle "ise" -incremental -lib "unisims_ver" -lib "unimacro_ver" -lib "xilinxcorelib_ver" -lib "secureip" -o "E:/Documents/GitHub/Code/Verilog/V-CPU-3/V-CPU-3/mips_tb_isim_beh.exe" -prj "E:/Documents/GitHub/Code/Verilog/V-CPU-3/V-CPU-3/mips_tb_beh.prj" "work.mips_tb" "work.glbl" 

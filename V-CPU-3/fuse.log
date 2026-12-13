@@ -1,0 +1,48 @@
+Running: D:\Program\ISE147\14.7\ISE_DS\ISE\bin\nt64\unwrapped\fuse.exe -intstyle ise -incremental -lib unisims_ver -lib unimacro_ver -lib xilinxcorelib_ver -lib secureip -o E:/Documents/GitHub/Code/Verilog/V-CPU-3/V-CPU-3/mips_tb_isim_beh.exe -prj E:/Documents/GitHub/Code/Verilog/V-CPU-3/V-CPU-3/mips_tb_beh.prj work.mips_tb work.glbl 
+ISim P.20131013 (signature 0x7708f090)
+Number of CPUs detected in this system: 24
+Turning on mult-threading, number of parallel sub-compilation jobs: 48 
+Determining compilation order of HDL files
+Analyzing Verilog file "E:/Documents/GitHub/Code/Verilog/V-CPU-3/V-CPU-3/../pc.v" into library work
+Analyzing Verilog file "E:/Documents/GitHub/Code/Verilog/V-CPU-3/V-CPU-3/../npc.v" into library work
+Analyzing Verilog file "E:/Documents/GitHub/Code/Verilog/V-CPU-3/V-CPU-3/../MWreg.v" into library work
+Analyzing Verilog file "E:/Documents/GitHub/Code/Verilog/V-CPU-3/V-CPU-3/../im.v" into library work
+Analyzing Verilog file "E:/Documents/GitHub/Code/Verilog/V-CPU-3/V-CPU-3/../grf.v" into library work
+Analyzing Verilog file "E:/Documents/GitHub/Code/Verilog/V-CPU-3/V-CPU-3/../FDreg.v" into library work
+Analyzing Verilog file "E:/Documents/GitHub/Code/Verilog/V-CPU-3/V-CPU-3/../ext.v" into library work
+Analyzing Verilog file "E:/Documents/GitHub/Code/Verilog/V-CPU-3/V-CPU-3/../EMreg.v" into library work
+Analyzing Verilog file "E:/Documents/GitHub/Code/Verilog/V-CPU-3/V-CPU-3/../dm.v" into library work
+Analyzing Verilog file "E:/Documents/GitHub/Code/Verilog/V-CPU-3/V-CPU-3/../DEreg.v" into library work
+Analyzing Verilog file "E:/Documents/GitHub/Code/Verilog/V-CPU-3/V-CPU-3/../controller.v" into library work
+Analyzing Verilog file "E:/Documents/GitHub/Code/Verilog/V-CPU-3/V-CPU-3/../CMP.v" into library work
+Analyzing Verilog file "E:/Documents/GitHub/Code/Verilog/V-CPU-3/V-CPU-3/../alu.v" into library work
+Analyzing Verilog file "E:/Documents/GitHub/Code/Verilog/V-CPU-3/V-CPU-3/../mips.v" into library work
+Analyzing Verilog file "E:/Documents/GitHub/Code/Verilog/V-CPU-3/V-CPU-3/mips_tb.v" into library work
+Analyzing Verilog file "D:/Program/ISE147/14.7/ISE_DS/ISE//verilog/src/glbl.v" into library work
+Starting static elaboration
+WARNING:HDLCompiler:1016 - "E:/Documents/GitHub/Code/Verilog/V-CPU-3/V-CPU-3/../mips.v" Line 303: Port RegWrite is not connected to this instance
+WARNING:HDLCompiler:1016 - "E:/Documents/GitHub/Code/Verilog/V-CPU-3/V-CPU-3/../mips.v" Line 372: Port NPC_sel is not connected to this instance
+WARNING:HDLCompiler:1016 - "E:/Documents/GitHub/Code/Verilog/V-CPU-3/V-CPU-3/../mips.v" Line 412: Port NPC_sel is not connected to this instance
+WARNING:HDLCompiler:1016 - "E:/Documents/GitHub/Code/Verilog/V-CPU-3/V-CPU-3/../mips.v" Line 587: Port NPC_sel is not connected to this instance
+Completed static elaboration
+Compiling module PC
+Compiling module NPC
+Compiling module IM
+Compiling module FDreg
+Compiling module Controller
+Compiling module GRF
+Compiling module EXT
+Compiling module CMP
+Compiling module DEreg
+Compiling module ALU
+Compiling module EMreg
+Compiling module DM
+Compiling module MWreg
+Compiling module mips
+Compiling module mips_tb
+Compiling module glbl
+Time Resolution for simulation is 1ps.
+Compiled 16 Verilog Units
+Built simulation executable E:/Documents/GitHub/Code/Verilog/V-CPU-3/V-CPU-3/mips_tb_isim_beh.exe
+Fuse Memory Usage: 42516 KB
+Fuse CPU Usage: 546 ms
