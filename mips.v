@@ -343,6 +343,8 @@ CMP CMP (
 	 
 wire [4:0] D_fixed_A3 = (D_type == 6'b100001 && ~D_zero) ? 5'b00000 : // blezalc
 								(D_type == 6'b110001 && ~D_zero) ? 5'b00000 : // cjoc
+								(D_type == 6'b110011) ? D_rs : // dsc
+								(D_type == 6'b111000 && ~D_zero) ? 5'b00000 : // bovc // ÖÃ0
 								D_A3;
 
 DEreg DEreg (
@@ -381,6 +383,7 @@ ALU ALU (
 	.inputA(E_inputA),
 	.inputB(E_inputB),
 	.shamt(E_shamt),
+	.imm16(E_imm16),
 	.type(E_type),
 	.outputA(E_outputA)
 );
@@ -403,6 +406,7 @@ EMreg EMreg (
 	.M_RD2(M_RD2), 
 	.M_A3(M_A3)
 );
+
 
 // --------------------------- M zone ---------------------------
 Controller MController (
@@ -456,6 +460,18 @@ wire [31:0] M_ccs_high_count;
 wire [31:0] M_ccs_low_count;
 wire [31:0] M_ccs_addr;
 
+wire M_is_lhp;
+wire [31:0] M_lhp_mixed;
+integer i;
+reg [31:0] M_lhp_addr;
+
+wire M_is_bovc;
+wire signed [32:0] M_bovc_sum;
+wire M_bovc_judge;
+
+wire M_is_lweo;
+wire M_lweo_judge;
+
 // =-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
 assign M_fixed_data = 	(M_is_lwso) ? M_lwso_sum : //lwso
@@ -469,6 +485,8 @@ assign M_fixed_A3 = 	(M_is_lwso && M_lwso_overflow) ? 5'd0 : // lwso
 							(M_is_lwrev) ? M_lwrev_addr : // lwrev
 							(M_is_lwoc && M_lwoc_judge) ? M_lwoc_addr : // lwoc
 							(M_is_ccs) ? M_ccs_addr : // ccs
+							(M_is_lhp) ? M_lhp_addr : // lhp
+							(M_is_lweo && M_lweo_judge) ? 5'b11111 :
 							M_A3;
 							
 assign M_RegWriteData = (M_is_lrm) ? M_fixedRD2 : // lrm±£´æ¾ÉGRF[rt]µ½´ý¶¨¼Ä´æÆ÷
@@ -477,10 +495,11 @@ assign M_RegWriteData = (M_is_lrm) ? M_fixedRD2 : // lrm±£´æ¾ÉGRF[rt]µ½´ý¶¨¼Ä´æÆ
 								(M_is_lwrev) ? {27'b0, M_rt} : // lwrev
 								(M_is_lwoc) ? M_data : // lwoc
 								(M_is_ccs) ? (M_data ^ M_fixedRD2) : // ccs
+								(M_is_lhp) ? M_data : // lhp
 								M_outputA;
 								
 assign M_fwd_val = 	(M_is_lwso || M_type == 6'b000101 || M_is_lhogez) ? M_fixed_data : // lwso, lw, lhogez, lbget
-							(M_is_lrm || M_is_lbget || M_is_lwrev || M_is_lwoc || M_is_ccs) ? M_RegWriteData :
+							(M_is_lrm || M_is_lbget || M_is_lwrev || M_is_lwoc || M_is_ccs || M_is_lhp) ? M_RegWriteData :
 							M_outputA;
 
 // ----------------------------------------------------------
@@ -522,7 +541,26 @@ assign M_ccs_low_count = 8'h0 +
 									M_data[12] + M_data[13] + M_data[14] + M_data[15];
 assign M_ccs_addr = (M_ccs_high_count > M_ccs_low_count) ? 8'd31 : M_ccs_high_count;
 
+assign M_is_lhp = (M_type == 6'b110101);
+assign M_lhp_mixed = (M_data ^ M_fixedRD2);
 
+always @(*) begin
+	M_lhp_addr = 0;
+	if (M_lhp_mixed == 0) M_lhp_addr = 0;
+	else if (M_lhp_mixed[31:16] == M_lhp_mixed[15:0]) begin
+		for (i = 0; i < 32; i = i + 1) begin
+			if (M_lhp_mixed[i]) M_lhp_addr = i;
+		end
+	end
+	else M_lhp_addr = 31;
+end
+
+assign M_is_bovc = (M_type == 6'b111000);
+assign M_bovc_sum = $signed({M_outputA[31], M_outputA}) + $signed({M_fixedRD2[31], M_fixedRD2});
+assign M_bovc_judge = (M_bovc_sum[32] != M_bovc_sum[31]);
+
+assign M_is_lweo = (M_type == 6'b111001);
+assign M_lweo_judge = (M_data[0]);
 
 MWreg MWreg (
 	.clk(clk), 
@@ -668,8 +706,8 @@ Controller WController (
 
     // isPCplus8: the link value of jal (type 6'b001010) and jalr (6'b001100)
     // is ready at the end of the E stage, so it is forwarded from E as well
-    assign E_isPCplus8 = (E_type == 6'b001010) || (E_type == 6'b001100) || (E_type == 6'b011011) || (E_type == 6'b100001) || (E_type == 6'b100100) || (E_type == 6'b100110) || (E_type == 6'b101010) || (E_type == 6'b101101) || (E_type == 6'b110001);
-    assign M_isPCplus8 = (M_type == 6'b001010) || (M_type == 6'b001100) || (M_type == 6'b011011) || (M_type == 6'b100001) || (M_type == 6'b100100) || (M_type == 6'b100110) || (M_type == 6'b101010) || (M_type == 6'b101101) || (M_type == 6'b110001); // Ìø×ªÁ´½ÓÀàÖ¸Áîbgzall½ÓÈëisPCplus8£¬ÕâÑùºóÐøÖ¸Áî¶Á$31Ê±¿ÉÒÔÇ°µÝ
+    assign E_isPCplus8 = (E_type == 6'b001010) || (E_type == 6'b001100) || (E_type == 6'b011011) || (E_type == 6'b100001) || (E_type == 6'b100100) || (E_type == 6'b100110) || (E_type == 6'b101010) || (E_type == 6'b101101) || (E_type == 6'b110001) || (E_type == 6'b110100) || (E_type == 6'b110111) || (E_type == 6'b111000);
+    assign M_isPCplus8 = (M_type == 6'b001010) || (M_type == 6'b001100) || (M_type == 6'b011011) || (M_type == 6'b100001) || (M_type == 6'b100100) || (M_type == 6'b100110) || (M_type == 6'b101010) || (M_type == 6'b101101) || (M_type == 6'b110001) || (M_type == 6'b110100) || (M_type == 6'b110111) || (M_type == 6'b111000); // Ìø×ªÁ´½ÓÀàÖ¸Áîbgzall½ÓÈëisPCplus8£¬ÕâÑùºóÐøÖ¸Áî¶Á$31Ê±¿ÉÒÔÇ°µÝ
 
 
     // forward
@@ -728,6 +766,8 @@ Controller WController (
 							((E_type == 6'b101011) && (D_t_rsuse != 4'hf || D_t_rtuse != 4'hf)) ? 1'b1 : // lwrevÒ²ÊÇ
 							((E_type == 6'b101110) && (D_t_rsuse != 4'hf || D_t_rtuse != 4'hf)) ? 1'b1 : // lwocÒ²ÊÇ
 							((E_type == 6'b110010) && (D_t_rsuse != 4'hf || D_t_rtuse != 4'hf)) ? 1'b1 : // ccs
+							((E_type == 6'b110101) && (D_t_rsuse != 4'hf || D_t_rtuse != 4'hf)) ? 1'b1 : // lhp
+							((E_type == 6'b111001) && (D_t_rsuse != 4'hf || D_t_rtuse != 4'hf)) ? 1'b1 : // lweo
 							(E_A3 != 5'b00000 && D_rs == E_A3 && D_t_rsuse != 4'hf && E_t_new != 4'hf && D_t_rsuse < E_t_new) ? 1'b1 :
                      (E_A3 != 5'b00000 && D_rt == E_A3 && D_t_rtuse != 4'hf && E_t_new != 4'hf && D_t_rtuse < E_t_new) ? 1'b1 :
                      (M_fixed_A3 != 5'b00000 && D_rs == M_fixed_A3 && D_t_rsuse != 4'hf && M_t_new != 4'hf && D_t_rsuse < M_t_new) ? 1'b1 :
@@ -736,97 +776,3 @@ Controller WController (
                      (W_A3 != 5'b00000 && D_rt == W_A3 && D_t_rtuse != 4'hf && W_t_new != 4'hf && D_t_rtuse < W_t_new) ? 1'b1 : 1'b0;
     
 endmodule
-
-/*
-`timescale 1ns / 1ps
-
-module tb_mips;
-
-    reg clk   = 1'b0;
-    reg reset = 1'b1;
-
-    integer cycle = 0;
-    integer i;
-
-    // Ö»Á¬½Ó×îÍâ²ãÒÑÓÐµÄ clk/reset£¬²»Ôö¼Ó mips ¶Ë¿Ú
-    mips dut(
-        .clk(clk),
-        .reset(reset)
-    );
-
-    always #5 clk = ~clk;
-
-    // ¿ÉÑ¡£º°ÑÄÚ²¿ÐÅºÅÀ­µ½ TB ²ã£¬·½±ã²¨ÐÎ²é¿´
-    wire [31:0] obs_F_PC    = dut.F_PC;
-    wire [31:0] obs_F_Instr = dut.F_Instr;
-    wire [31:0] obs_D_PC    = dut.D_PC;
-    wire [31:0] obs_D_Instr = dut.D_Instr;
-    wire [31:0] obs_E_PC    = dut.E_PC;
-    wire [31:0] obs_E_Out   = dut.E_outputA;
-    wire [31:0] obs_M_PC    = dut.M_PC;
-    wire [31:0] obs_M_addr  = dut.M_addr;
-    wire [31:0] obs_W_PC    = dut.W_PC;
-    wire [31:0] obs_W_WD    = dut.W_WD_Reg;
-    wire        obs_stall   = dut.D_stall;
-
-    initial begin
-        $dumpfile("mips.vcd");
-        // 0 ±íÊ¾ dump tb_mips ÏÂËùÓÐ²ã´Î£¬°üÀ¨ dut ÄÚ²¿
-        $dumpvars(0, tb_mips);
-
-        reset = 1'b1;
-        repeat (3) @(posedge clk);
-        #1 reset = 1'b0;
-
-        repeat (300) @(posedge clk);
-        $finish;
-    end
-
-    // ÔÚ negedge ´òÓ¡£¬±Ü¿ª posedge ·Ç×èÈû¸³Öµ¾ºÕù
-    always @(negedge clk) begin
-        if (!reset) begin
-            cycle = cycle + 1;
-            $display("---- cycle %0d t=%0t ----", cycle, $time);
-
-            $display("F: PC=%h NPC=%h Instr=%h",
-                     dut.F_PC, dut.F_NPC, dut.F_Instr);
-
-            $display("D: PC=%h Instr=%h op=%h fn=%h rs=%0d rt=%0d rd=%0d A3=%0d type=%h",
-                     dut.D_PC, dut.D_Instr, dut.D_OpCode, dut.D_Funct,
-                     dut.D_rs, dut.D_rt, dut.D_rd, dut.D_A3, dut.D_type);
-
-            $display("   RD1=%h RD2=%h fRD1=%h fRD2=%h ext=%h zero=%b NPCsel=%b",
-                     dut.D_RD1, dut.D_RD2,
-                     dut.D_fixedRD1, dut.D_fixedRD2,
-                     dut.D_ext32, dut.D_zero, dut.D_NPC_sel);
-
-            $display("   stall=%b PC_en=%b FD_en=%b FD_clear=%b DE_clear=%b",
-                     dut.D_stall, dut.PC_en, dut.FD_en,
-                     dut.FD_clear, dut.DE_clear);
-
-            $display("E: PC=%h Instr=%h type=%h A3=%0d inA=%h inB=%h out=%h",
-                     dut.E_PC, dut.E_Instr, dut.E_type, dut.E_A3,
-                     dut.E_inputA, dut.E_inputB, dut.E_outputA);
-
-            $display("   t_rsuse=%h t_rtuse=%h t_new=%h",
-                     dut.E_t_rsuse, dut.E_t_rtuse, dut.E_t_new);
-
-            $display("M: PC=%h Instr=%h type=%h A3=%0d addr=%h WDmem=%h data=%h MemWrite=%b",
-                     dut.M_PC, dut.M_Instr, dut.M_type, dut.M_fixed_A3,
-                     dut.M_addr, dut.M_WD_Mem, dut.M_data, dut.M_MemWrite);
-
-            $display("W: PC=%h Instr=%h type=%h A3=%0d WD=%h RegWrite=%b MemtoReg=%b PCtoReg=%b",
-                     dut.W_PC, dut.W_Instr, dut.W_type, dut.W_A3,
-                     dut.W_WD_Reg, dut.W_RegWrite,
-                     dut.W_MemtoReg, dut.W_PCtoReg);
-
-            // ÈçÐè´òÓ¡·ÇÁã¼Ä´æÆ÷£¬¿ÉÈ¡Ïû×¢ÊÍ£º
-            // for (i = 1; i < 32; i = i + 1) begin
-            //     if (dut.GRF.regs[i] !== 32'h0)
-            //         $display("   $%0d = %h", i, dut.GRF.regs[i]);
-            // end
-        end
-    end
-
-endmodule
-*/

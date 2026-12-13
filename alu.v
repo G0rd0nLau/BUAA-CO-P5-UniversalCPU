@@ -9,6 +9,7 @@ module ALU(
     input  wire [31:0] inputA,
     input  wire [31:0] inputB,
     input  wire [4:0]  shamt,
+	 input  wire [15:0] imm16,
     input  wire [5:0]  type,
     output reg  [31:0] outputA
     );
@@ -48,7 +49,12 @@ parameter ADDU  	= 6'b000000,
 			 LWOC		= 6'b101110,
 			 ADDOI	= 6'b101111,
 			 CCC		= 6'b110000,
-			 CCS		= 6'b110010;
+			 CCS		= 6'b110010,
+			 DSC		= 6'b110011,
+			 LHP		= 6'b110101,
+			 TADDU	= 6'b110110,
+			 BOVC 	= 6'b111000,
+			 LWEO		= 6'b111001;
 			 
 integer i;
 reg [31:0] cco_count;
@@ -72,6 +78,8 @@ reg ccc_stop_rs;
 reg ccc_stop_rt;
 integer ccc_zeros;
 integer ccc_ones;
+
+reg signed [31:0] dsc_ari_rst;
 
 always @(*) begin
     case (type)
@@ -155,6 +163,14 @@ always @(*) begin
 		else outputA = {inputB[31:16], inputA[15:0]};
 	 end
 	 CCS : outputA = inputA + inputB;
+	 DSC : begin
+		dsc_ari_rst = ($signed(inputB) >>> imm16[4:0]);
+		outputA = ((inputB << imm16[15:11]) ^ dsc_ari_rst);
+	 end
+	 LHP : outputA = inputA + (inputB << 2);
+	 TADDU : outputA = inputA + inputB;
+	 BOVC : outputA = inputA;
+	 LWEO : outputA = inputA + inputB;
 	 default : outputA = 32'h00000000;   // j / jal / jr / jalr / nop
     endcase
 end

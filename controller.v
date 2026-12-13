@@ -62,7 +62,7 @@ parameter ADDU  = 6'b000000,
           SLT   = 6'b011001,
           SLTU  = 6'b011010,
 			 BGEZALL = 6'b011011,
-			 CCO		= 6'b011100,
+			 CCO		= 6'b011100, // Q01
 			 LWSO		= 6'b011101,
 			 CMCO		= 6'b011110,
 			 // DEFINE = 6'b100000,
@@ -83,6 +83,14 @@ parameter ADDU  = 6'b000000,
 			 ADDOI	= 6'b101111,
 			 CCC		= 6'b110000,
 			 CJOC		= 6'b110001,
+			 CCS		= 6'b110010,
+			 DSC		= 6'b110011,
+			 BLOC		= 6'b110100,
+			 LHP		= 6'b110101,
+			 TADDU	= 6'b110110,
+			 BLEZALS = 6'b110111,
+			 BOVC		= 6'b111000,
+			 LWEO		= 6'b111001,
 			 
           NOP   = 6'b111111;
 			 
@@ -135,6 +143,7 @@ always @(*) begin
 		  6'b110011: begin Type = FZ;  RegWrite = 1'b1; RegDst = 1'b1; t_rs = 4'h1; t_rt = 4'h1; t = 4'h2; end 	// FZ
 		  6'b110100: begin Type = XE;  RegWrite = 1'b1; RegDst = 1'b1; t_rs = 4'h1; t_rt = 4'h1; t = 4'h2; end 		// XE
 		  6'b110101: begin Type = CCC; RegWrite = 1'b1; RegDst = 1'b1; t_rs = 4'h1; t_rt = 4'h1; t = 4'h2; end 	// CCC
+		  6'b110110: begin Type = TADDU; RegWrite = 1'b1; RegDst = 1'b1; t_rs = 4'h1; t_rt = 4'h1; t = 4'h2; end // taddu
 		  default: ;
         endcase
     end
@@ -185,7 +194,21 @@ always @(*) begin
 	 6'b111101: begin Type = ADDOI; RegWrite = 1'b1; ALUsrc = 2'b01; EXTop = 1'b1;
 							t_rs = 4'h1; t_rt = 4'hf; t = 4'h2; end																// ADDOI
 	 6'b111110: begin Type = CJOC; RegWrite = 1'b1; NPC_sel = 3'b011; PCtoReg = 1'b1; 
-							t_rs = 4'h0; t_rt = 4'hf; t = 4'h1; end
+							t_rs = 4'h0; t_rt = 4'hf; t = 4'h1; end																// CJOC
+	 6'b111111: begin Type = CCS; RegWrite = 1'b1; ALUsrc = 2'b01; EXTop = 1'b1;
+							t_rs = 4'h1; t_rt = 4'h2; t = 4'h2; end																// CCS
+	 6'b010000: begin Type = DSC; RegWrite = 1'b1; 
+							t_rs = 4'hf; t_rt = 4'h1; t = 4'h2; end																// DSC
+	 6'b010001: begin Type = BLOC; RegWrite = 1'b1; RegRa = 1'b1; PCtoReg = 1'b1; NPC_sel = 3'b011;
+							t_rs = 4'h0; t_rt = 4'h0; t = 4'h1; end																// BLOC
+	 6'b010010: begin Type = LHP;  RegWrite = 1'b1; ALUsrc = 2'b01; EXTop = 1'b1;
+							t_rs = 4'h1; t_rt = 4'h2; t = 4'h3; end																// LHP
+	 6'b010011: begin Type = BLEZALS; RegWrite = 1'b1; RegRa = 1'b1; PCtoReg = 1'b1; NPC_sel = 3'b011;
+							t_rs = 4'h0; t_rt = 4'hf; t = 4'h0; end																// BLEZALS
+	 6'b010101: begin Type = BOVC; RegWrite = 1'b1; RegRa = 1'b1; PCtoReg = 1'b1; NPC_sel = 3'b011;
+							t_rs = 4'h0; t_rt = 4'h0; t = 4'h1; end																// BOVC
+	 6'b010110: begin Type = LWEO; RegWrite = 1'b1; ALUsrc = 2'b01; EXTop = 1'b1; MemtoReg = 1'b1;
+							t_rs = 4'h1; t_rt = 4'hf; t = 4'h2; end																// LWEO
 	 default: ;
     endcase
 end
