@@ -46,7 +46,7 @@ assign zero = ((type == BEQ) && (inputA == inputB)) ? 1'b1 :
 				  ((type == CJOC) && (cjoc_window > 8'd21)) ? 1'b1 :
 				  ((type == BLOC) && (bloc_count > inputB[5:0])) ? 1'b1 :
 				  ((type == BLEZALS) && ($signed(inputA) <= 0)) ? 1'b1 :
-				  ((type == BOVC) && (bovc_sum[32] != bovc_sum[31])) ? 1'b1 : // bovc 有加法溢出
+				  ((type == BOVC) && (bovc_sum[32] != bovc_sum[31])) ? 1'b1 :
               1'b0;
 
 always @(*) begin

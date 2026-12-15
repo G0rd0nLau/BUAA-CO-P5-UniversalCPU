@@ -13,14 +13,6 @@
 // stage 5  write back         (W)
 // --------------------------------------------------------------------------
 
-/*
-×¼Ôò
-1. fixÍê±ØÐë¼ì²éÊÇ·ñÈ«²¿Õý³£Ìæ»»ÎªfixÍê
-e.g. M_A3 -> M_fixed_A3£¬±ØÐëÐÞ¸Ä×ª·¢Ò²ÎªM_fixed_A3
-
-2. newest q09
-*/
-
 module mips(
     input wire clk,
     input wire reset
@@ -296,7 +288,6 @@ FDreg FDreg (
 
 // --------------------------- D zone ---------------------------
 
-
 assign jtl_relative = F_PC + ({{16{D_imm16[15]}}, D_imm16} << 2);
 assign jtl_register_sum = D_fixedRD1 + D_fixedRD2;
 
@@ -344,7 +335,7 @@ CMP CMP (
 wire [4:0] D_fixed_A3 = (D_type == 6'b100001 && ~D_zero) ? 5'b00000 : // blezalc
 								(D_type == 6'b110001 && ~D_zero) ? 5'b00000 : // cjoc
 								(D_type == 6'b110011) ? D_rs : // dsc
-								(D_type == 6'b111000 && ~D_zero) ? 5'b00000 : // bovc // ÖÃ0
+								(D_type == 6'b111000 && ~D_zero) ? 5'b00000 : // bovc
 								D_A3;
 
 DEreg DEreg (
@@ -478,6 +469,8 @@ assign M_fixed_data = 	(M_is_lwso) ? M_lwso_sum : //lwso
 								(M_is_lhogez && M_lhogez_count8) ? {16'b0, M_lhogez_halfword} :
 								(M_is_lhogez && ~M_lhogez_count8) ? (M_PC + 32'd4) : // lhogez
 								M_data;
+								// ÐÞÕý¶ÁÈ¡DMÊý¾Ý
+								
 assign M_fixed_A3 = 	(M_is_lwso && M_lwso_overflow) ? 5'd0 : // lwso
 							(M_is_lrm) ? M_fixed_data[4:0] : // lrm
 							(M_is_lhogez && ~M_lhogez_count8) ? 5'b11111 : // lhogez
@@ -488,6 +481,7 @@ assign M_fixed_A3 = 	(M_is_lwso && M_lwso_overflow) ? 5'd0 : // lwso
 							(M_is_lhp) ? M_lhp_addr : // lhp
 							(M_is_lweo && M_lweo_judge) ? 5'b11111 :
 							M_A3;
+								// ÐÞÕýÐ´ÈëGRF¼Ä´æÆ÷±àºÅ¡£Ð´Èë$zeroÎÞÐ§Ïàµ±ÓÚ²»Ð´Èë¡£
 							
 assign M_RegWriteData = (M_is_lrm) ? M_fixedRD2 : // lrm±£´æ¾ÉGRF[rt]µ½´ý¶¨¼Ä´æÆ÷
 								(M_is_lbget && M_lbget_judge) ? {{24{M_lbget_data_byte[7]}}, M_lbget_data_byte} : // lbget judge
@@ -497,10 +491,12 @@ assign M_RegWriteData = (M_is_lrm) ? M_fixedRD2 : // lrm±£´æ¾ÉGRF[rt]µ½´ý¶¨¼Ä´æÆ
 								(M_is_ccs) ? (M_data ^ M_fixedRD2) : // ccs
 								(M_is_lhp) ? M_data : // lhp
 								M_outputA;
+								// ÐÞÕýÐ´Èë¼Ä´æÆ÷µÄÖµ£¬ÊÊÓÃÓÚM¼¶ºó¼ÆËã³öÐ´ÈëÖµµÄÖ¸Áî¡£
 								
 assign M_fwd_val = 	(M_is_lwso || M_type == 6'b000101 || M_is_lhogez) ? M_fixed_data : // lwso, lw, lhogez, lbget
 							(M_is_lrm || M_is_lbget || M_is_lwrev || M_is_lwoc || M_is_ccs || M_is_lhp) ? M_RegWriteData :
 							M_outputA;
+								// M¼¶Ç°µÝÖµ
 
 // ----------------------------------------------------------
 
@@ -518,7 +514,7 @@ assign M_lhogez_count = 5'b00000 + M_lhogez_halfword[0]+M_lhogez_halfword[1]+M_l
 								M_lhogez_halfword[8]+M_lhogez_halfword[9]+M_lhogez_halfword[10]+M_lhogez_halfword[11]+
 								M_lhogez_halfword[12]+M_lhogez_halfword[13]+M_lhogez_halfword[14]+M_lhogez_halfword[15];
 								
-assign M_is_lbget = (M_type == 6'b101000); // lbget
+assign M_is_lbget = (M_type == 6'b101000);
 assign M_lbget_judge = (M_lbget_data_byte[7]);
 assign M_lbget_data_byte = (M_data >> (M_outputA[1:0] * 8));
 
@@ -655,6 +651,17 @@ Controller WController (
     
     assign W_WD_Reg = (W_PCtoReg) ? W_PCplus8 :
                       (W_MemtoReg) ? W_data : W_RegWriteData;
+
+// --------------------------- W stage data forwarding ----------------------
+// A real five-stage MIPS forwards the write-back data as soon as the producer
+// reaches W.  RegWrite plus a non-zero destination are the only conditions:
+// W_WD_Reg already holds the final value (ALU result, load data, PC+8, ...),
+// so it can feed the D / E / M operands without any extra stall.
+    wire        W_fwd_en;
+    wire [31:0] W_fwd_val;
+
+    assign W_fwd_en  = W_RegWrite && (W_A3 != 5'b00000);
+    assign W_fwd_val = W_WD_Reg;
     
 // --------------------------- forwarding and stall ------------------------
 
@@ -665,18 +672,18 @@ Controller WController (
     assign D_fixedRD1 = (D_RD1_from_E_PCplus8) ? E_PCplus8 :
                         (D_RD1_from_M_PCplus8) ? M_PCplus8 :
                         (D_RD1_from_M) ? M_fwd_val :
-                        (D_RD1_from_W) ? W_WD_Reg : D_RD1;
+                        (D_RD1_from_W) ? W_fwd_val : D_RD1;
     assign D_fixedRD2 = (D_RD2_from_E_PCplus8) ? E_PCplus8 :
                         (D_RD2_from_M_PCplus8) ? M_PCplus8 :
                         (D_RD2_from_M) ? M_fwd_val :
-                        (D_RD2_from_W) ? W_WD_Reg : D_RD2;
+                        (D_RD2_from_W) ? W_fwd_val : D_RD2;
     assign E_fixedRD1 = (E_RD1_from_M_PCplus8) ? M_PCplus8 :
                         (E_RD1_from_M) ? M_fwd_val :
-                        (E_RD1_from_W) ? W_WD_Reg : E_RD1;
+                        (E_RD1_from_W) ? W_fwd_val : E_RD1;
     assign E_fixedRD2 = (E_RD2_from_M_PCplus8) ? M_PCplus8 :
                         (E_RD2_from_M) ? M_fwd_val :
-                        (E_RD2_from_W) ? W_WD_Reg : E_RD2;
-    assign M_fixedRD2 = (M_RD2_from_W) ? W_WD_Reg : M_RD2;
+                        (E_RD2_from_W) ? W_fwd_val : E_RD2;
+    assign M_fixedRD2 = (M_RD2_from_W) ? W_fwd_val : M_RD2;
 
     // tuse and tnew
     assign D_t_rsuse = D_t_rs;
@@ -708,7 +715,7 @@ Controller WController (
     // is ready at the end of the E stage, so it is forwarded from E as well
     assign E_isPCplus8 = (E_type == 6'b001010) || (E_type == 6'b001100) || (E_type == 6'b011011) || (E_type == 6'b100001) || (E_type == 6'b100100) || (E_type == 6'b100110) || (E_type == 6'b101010) || (E_type == 6'b101101) || (E_type == 6'b110001) || (E_type == 6'b110100) || (E_type == 6'b110111) || (E_type == 6'b111000);
     assign M_isPCplus8 = (M_type == 6'b001010) || (M_type == 6'b001100) || (M_type == 6'b011011) || (M_type == 6'b100001) || (M_type == 6'b100100) || (M_type == 6'b100110) || (M_type == 6'b101010) || (M_type == 6'b101101) || (M_type == 6'b110001) || (M_type == 6'b110100) || (M_type == 6'b110111) || (M_type == 6'b111000); // Ìø×ªÁ´½ÓÀàÖ¸Áîbgzall½ÓÈëisPCplus8£¬ÕâÑùºóÐøÖ¸Áî¶Á$31Ê±¿ÉÒÔÇ°µÝ
-
+		// µ±£º1.Ð´Èë$31¼Ä´æÆ÷ 2.×ª·¢PC+8Êý¾Ý 3.PC+8Ð´ÈëÔÚE¼¶ÒÑ¾­È·¶¨Ê±£¬ÎªisPCplus8ÐÅºÅÌí¼Ó¶ÔÓ¦Ö¸ÁîType
 
     // forward
     // a forward happens when:
@@ -731,11 +738,11 @@ Controller WController (
     assign E_RD1_from_M = (~M_isPCplus8 && M_fixed_A3 != 5'b00000 && E_rs == M_fixed_A3 && E_t_rsuse != 4'hf && M_t_new != 4'hf && E_t_rsuse >= M_t_new) ? 1'b1 : 1'b0;
     assign E_RD2_from_M = (~M_isPCplus8 && M_fixed_A3 != 5'b00000 && E_rt == M_fixed_A3 && E_t_rtuse != 4'hf && M_t_new != 4'hf && E_t_rtuse >= M_t_new) ? 1'b1 : 1'b0;
     
-    assign D_RD1_from_W = (W_A3 != 5'b00000 && D_rs == W_A3 && D_t_rsuse != 4'hf && W_t_new != 4'hf && D_t_rsuse >= W_t_new) ? 1'b1 : 1'b0;
-    assign D_RD2_from_W = (W_A3 != 5'b00000 && D_rt == W_A3 && D_t_rtuse != 4'hf && W_t_new != 4'hf && D_t_rtuse >= W_t_new) ? 1'b1 : 1'b0;
-    assign E_RD1_from_W = (W_A3 != 5'b00000 && E_rs == W_A3 && E_t_rsuse != 4'hf && W_t_new != 4'hf && E_t_rsuse >= W_t_new) ? 1'b1 : 1'b0;
-    assign E_RD2_from_W = (W_A3 != 5'b00000 && E_rt == W_A3 && E_t_rtuse != 4'hf && W_t_new != 4'hf && E_t_rtuse >= W_t_new) ? 1'b1 : 1'b0;
-    assign M_RD2_from_W = (W_A3 != 5'b00000 && M_rt == W_A3 && M_t_rtuse != 4'hf && W_t_new != 4'hf && M_t_rtuse >= W_t_new) ? 1'b1 : 1'b0;
+    assign D_RD1_from_W = (W_fwd_en && D_rs == W_A3 && D_t_rsuse != 4'hf && W_t_new != 4'hf && D_t_rsuse >= W_t_new) ? 1'b1 : 1'b0;
+    assign D_RD2_from_W = (W_fwd_en && D_rt == W_A3 && D_t_rtuse != 4'hf && W_t_new != 4'hf && D_t_rtuse >= W_t_new) ? 1'b1 : 1'b0;
+    assign E_RD1_from_W = (W_fwd_en && E_rs == W_A3 && E_t_rsuse != 4'hf && W_t_new != 4'hf && E_t_rsuse >= W_t_new) ? 1'b1 : 1'b0;
+    assign E_RD2_from_W = (W_fwd_en && E_rt == W_A3 && E_t_rtuse != 4'hf && W_t_new != 4'hf && E_t_rtuse >= W_t_new) ? 1'b1 : 1'b0;
+    assign M_RD2_from_W = (W_fwd_en && M_rt == W_A3 && M_t_rtuse != 4'hf && W_t_new != 4'hf && M_t_rtuse >= W_t_new) ? 1'b1 : 1'b0;
 
     // stall /////////////////////////////////
     // pipeline reg
@@ -750,7 +757,9 @@ Controller WController (
 							 ((D_type == 6'b101010) && (D_zero == 1'b0) && (D_stall == 1'b0)) ? 1'b1 : // BSVEALL
 							 ((D_type == 6'b101101) && (D_zero == 1'b0) && (D_stall == 1'b0)) ? 1'b1 : // JTL
 							 ((D_type == 6'b110001) && (D_zero == 1'b0) && (D_stall == 1'b0)) ? 1'b1 : // CJOC
-							 1'b0; // Çå¿ÕÑÓ³Ù²Û
+							 1'b0; 
+	// µ±ÏàÓ¦TypeÖ¸Áî¾­¹ýCMPÅÐ¶Ï²»·ûºÏÌõ¼þÐèÒªÇå¿ÕÑÓ³Ù²Û¡¢²¢ÇÒÎÞD_stallÐÅºÅÊ±Çå¿ÕÑÓ³Ù²Û
+							
     assign DE_clear = (D_stall) ? 1'b1 : 1'b0;
     assign EM_clear = 1'b0;
     assign MW_clear = 1'b0;
@@ -774,5 +783,100 @@ Controller WController (
                      (M_fixed_A3 != 5'b00000 && D_rt == M_fixed_A3 && D_t_rtuse != 4'hf && M_t_new != 4'hf && D_t_rtuse < M_t_new) ? 1'b1 :
                      (W_A3 != 5'b00000 && D_rs == W_A3 && D_t_rsuse != 4'hf && W_t_new != 4'hf && D_t_rsuse < W_t_new) ? 1'b1 :
                      (W_A3 != 5'b00000 && D_rt == W_A3 && D_t_rtuse != 4'hf && W_t_new != 4'hf && D_t_rtuse < W_t_new) ? 1'b1 : 1'b0;
+	// µ±¼Ä´æÆ÷±àºÅÔÚM¼¶ºó²ÅËã³öÀ´Ê±¿ÉÄÜµ¼ÖÂÏÂÒ»ÌõÖ¸Áî¶ÁÈ¡DM´íÎóÂ©µô×èÈû£¬Òò´Ë¶ÔÓÚM¼¶ºóÈ·¶¨¼Ä´æÆ÷±àºÅÖ¸ÁîÌí¼Ó×èÈû
     
 endmodule
+
+/*
+`timescale 1ns / 1ps
+
+module tb_mips;
+
+    reg clk   = 1'b0;
+    reg reset = 1'b1;
+
+    integer cycle = 0;
+    integer i;
+
+    // Ö»Á¬½Ó×îÍâ²ãÒÑÓÐµÄ clk/reset£¬²»Ôö¼Ó mips ¶Ë¿Ú
+    mips dut(
+        .clk(clk),
+        .reset(reset)
+    );
+
+    always #5 clk = ~clk;
+
+    // ¿ÉÑ¡£º°ÑÄÚ²¿ÐÅºÅÀ­µ½ TB ²ã£¬·½±ã²¨ÐÎ²é¿´
+    wire [31:0] obs_F_PC    = dut.F_PC;
+    wire [31:0] obs_F_Instr = dut.F_Instr;
+    wire [31:0] obs_D_PC    = dut.D_PC;
+    wire [31:0] obs_D_Instr = dut.D_Instr;
+    wire [31:0] obs_E_PC    = dut.E_PC;
+    wire [31:0] obs_E_Out   = dut.E_outputA;
+    wire [31:0] obs_M_PC    = dut.M_PC;
+    wire [31:0] obs_M_addr  = dut.M_addr;
+    wire [31:0] obs_W_PC    = dut.W_PC;
+    wire [31:0] obs_W_WD    = dut.W_WD_Reg;
+    wire        obs_stall   = dut.D_stall;
+
+    initial begin
+        $dumpfile("mips.vcd");
+        // 0 ±íÊ¾ dump tb_mips ÏÂËùÓÐ²ã´Î£¬°üÀ¨ dut ÄÚ²¿
+        $dumpvars(0, tb_mips);
+
+        reset = 1'b1;
+        repeat (3) @(posedge clk);
+        #1 reset = 1'b0;
+
+        repeat (300) @(posedge clk);
+        $finish;
+    end
+
+    // ÔÚ negedge ´òÓ¡£¬±Ü¿ª posedge ·Ç×èÈû¸³Öµ¾ºÕù
+    always @(negedge clk) begin
+        if (!reset) begin
+            cycle = cycle + 1;
+            $display("---- cycle %0d t=%0t ----", cycle, $time);
+
+            $display("F: PC=%h NPC=%h Instr=%h",
+                     dut.F_PC, dut.F_NPC, dut.F_Instr);
+
+            $display("D: PC=%h Instr=%h op=%h fn=%h rs=%0d rt=%0d rd=%0d A3=%0d type=%h",
+                     dut.D_PC, dut.D_Instr, dut.D_OpCode, dut.D_Funct,
+                     dut.D_rs, dut.D_rt, dut.D_rd, dut.D_A3, dut.D_type);
+
+            $display("   RD1=%h RD2=%h fRD1=%h fRD2=%h ext=%h zero=%b NPCsel=%b",
+                     dut.D_RD1, dut.D_RD2,
+                     dut.D_fixedRD1, dut.D_fixedRD2,
+                     dut.D_ext32, dut.D_zero, dut.D_NPC_sel);
+
+            $display("   stall=%b PC_en=%b FD_en=%b FD_clear=%b DE_clear=%b",
+                     dut.D_stall, dut.PC_en, dut.FD_en,
+                     dut.FD_clear, dut.DE_clear);
+
+            $display("E: PC=%h Instr=%h type=%h A3=%0d inA=%h inB=%h out=%h",
+                     dut.E_PC, dut.E_Instr, dut.E_type, dut.E_A3,
+                     dut.E_inputA, dut.E_inputB, dut.E_outputA);
+
+            $display("   t_rsuse=%h t_rtuse=%h t_new=%h",
+                     dut.E_t_rsuse, dut.E_t_rtuse, dut.E_t_new);
+
+            $display("M: PC=%h Instr=%h type=%h A3=%0d addr=%h WDmem=%h data=%h MemWrite=%b",
+                     dut.M_PC, dut.M_Instr, dut.M_type, dut.M_fixed_A3,
+                     dut.M_addr, dut.M_WD_Mem, dut.M_data, dut.M_MemWrite);
+
+            $display("W: PC=%h Instr=%h type=%h A3=%0d WD=%h RegWrite=%b MemtoReg=%b PCtoReg=%b",
+                     dut.W_PC, dut.W_Instr, dut.W_type, dut.W_A3,
+                     dut.W_WD_Reg, dut.W_RegWrite,
+                     dut.W_MemtoReg, dut.W_PCtoReg);
+
+            // ÈçÐè´òÓ¡·ÇÁã¼Ä´æÆ÷£¬¿ÉÈ¡Ïû×¢ÊÍ£º
+            // for (i = 1; i < 32; i = i + 1) begin
+            //     if (dut.GRF.regs[i] !== 32'h0)
+            //         $display("   $%0d = %h", i, dut.GRF.regs[i]);
+            // end
+        end
+    end
+
+endmodule
+*/
